@@ -2,7 +2,7 @@ import sys
 import json
 import time
 
-from prompt_engine import parse_prompt, generate_email
+from prompt_engine import parse_prompt, generate_email, configure_genai
 from lead_finder import find_leads
 from email_sender import authenticate_gmail, create_message, send_single_email
 
@@ -23,8 +23,7 @@ def load_config():
         print("Error: Set a valid 'gemini_api_key' in config.json")
         sys.exit(1)
     if not config.get("hunter_api_key") or config["hunter_api_key"].startswith("YOUR_"):
-        print("Error: Set a valid 'hunter_api_key' in config.json")
-        sys.exit(1)
+        print("Warning: No valid 'hunter_api_key' in config.json — will use free web scraping instead.")
 
     return config
 
@@ -68,6 +67,7 @@ def main():
 
     # Load config
     config = load_config()
+    configure_genai(config["gemini_api_key"])
     settings = config.get("settings", {})
     gemini_key = config["gemini_api_key"]
     hunter_key = config["hunter_api_key"]
@@ -78,11 +78,13 @@ def main():
     send_delay = settings.get("gmail_send_delay_seconds", 2)
     hunter_limit = settings.get("hunter_results_limit", 10)
     google_limit = settings.get("google_search_results_limit", 5)
+    scraping_timeout = settings.get("scraping_timeout_seconds", 10)
+    scraping_max_pages = settings.get("scraping_max_pages_per_domain", 5)
 
     # Step 1: Parse prompt
     print(f"[1/4] Parsing prompt with Gemini...")
     try:
-        search_criteria, email_intent = parse_prompt(prompt, gemini_key, model_name)
+        search_criteria, email_intent = parse_prompt(prompt, model_name)
     except Exception as e:
         print(f"Error parsing prompt: {e}")
         sys.exit(1)
@@ -102,6 +104,8 @@ def main():
         hunter_limit=hunter_limit,
         google_search_limit=google_limit,
         max_leads=max_leads,
+        scraping_timeout=scraping_timeout,
+        scraping_max_pages=scraping_max_pages,
     )
 
     if not leads:
@@ -116,7 +120,7 @@ def main():
     for i, lead in enumerate(leads, 1):
         print(f"  Generating email {i}/{len(leads)} for {lead.get('name') or lead['email']}...")
         try:
-            email_data = generate_email(lead, email_intent, gemini_key, model_name)
+            email_data = generate_email(lead, email_intent, model_name)
             emails.append(email_data)
         except Exception as e:
             print(f"  Error generating email for {lead['email']}: {e}")

@@ -4,12 +4,18 @@ import time
 import google.generativeai as genai
 
 
+def configure_genai(api_key):
+    """Configure the Gemini API key."""
+    genai.configure(api_key=api_key)
+
+
+
 def _call_gemini_with_retry(model, prompt, max_retries=3):
     """Call Gemini API with exponential backoff on 429 (rate limit) errors.
 
     Retries after 5s, 10s, 20s before giving up.
     """
-    delays = [5, 10, 20]
+    delays = [10, 30, 60]
     for attempt in range(max_retries + 1):
         try:
             response = model.generate_content(prompt)
@@ -24,13 +30,13 @@ def _call_gemini_with_retry(model, prompt, max_retries=3):
                 raise
 
 
-def parse_prompt(prompt, api_key, model_name="gemini-2.0-flash"):
+def parse_prompt(prompt, model_name="gemini-2.0-flash"):
     """Parse a natural language outreach prompt into structured data.
 
     Returns:
         tuple: (search_criteria, email_intent) dicts
     """
-    genai.configure(api_key=api_key)
+    model = genai.GenerativeModel(model_name)
     model = genai.GenerativeModel(model_name)
 
     system_prompt = f"""You are a sales outreach assistant. Analyze the user's prompt and extract two JSON objects.
@@ -75,7 +81,7 @@ Rules:
     return parsed["search_criteria"], parsed["email_intent"]
 
 
-def generate_email(lead, email_intent, api_key, model_name="gemini-2.0-flash"):
+def generate_email(lead, email_intent, model_name="gemini-2.0-flash"):
     """Generate a personalized outreach email for a specific lead.
 
     Args:
@@ -85,7 +91,7 @@ def generate_email(lead, email_intent, api_key, model_name="gemini-2.0-flash"):
     Returns:
         dict with 'subject' and 'body' keys
     """
-    genai.configure(api_key=api_key)
+    model = genai.GenerativeModel(model_name)
     model = genai.GenerativeModel(model_name)
 
     prompt = f"""Write a personalized cold outreach email.
